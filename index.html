@@ -403,17 +403,29 @@
       const followingTime = followingEvent.querySelector('time');
       const title = followingEvent.querySelector('strong')?.textContent || 'Impro show';
       const location = followingEvent.querySelector('small')?.textContent || '';
+      // Only publish event markup for venues with a verified street address.
+      // Lumos: https://lumos-brno.cz/contact/; Music Lab: existing event details.
+      const venueAddresses = {
+        Lumos: { '@type': 'PostalAddress', streetAddress: 'Křížová 95/20', addressLocality: 'Brno', addressCountry: 'CZ' },
+        'Music Lab': { '@type': 'PostalAddress', streetAddress: 'Opletalova 1', addressLocality: 'Brno', addressCountry: 'CZ' }
+      };
+      const address = venueAddresses[location];
+      const description = followingEvent.dataset.description || `Improvizační vystoupení Jednotky improvizační péče. Místo konání: ${location}. Termín: ${followingTime.textContent}.`;
       nextEvent.querySelector('h3').textContent = title;
       nextEvent.querySelectorAll('p:not(.next-event-label), .event-description, a').forEach((element) => element.remove());
 
       const details = document.createElement('p');
       const place = document.createElement('strong');
-      place.textContent = location;
+      place.textContent = address ? `${location}, ${address.streetAddress}, ${address.addressLocality}` : location;
       const time = document.createElement('time');
       time.dateTime = followingTime.dateTime;
       time.textContent = followingTime.textContent;
       details.append(place, document.createElement('br'), time);
       nextEvent.append(details);
+      const descriptionElement = document.createElement('p');
+      descriptionElement.className = 'event-description';
+      descriptionElement.textContent = description;
+      nextEvent.append(descriptionElement);
       const followingLink = followingEvent.querySelector('a');
       if (followingLink) {
         const link = followingLink.cloneNode(true);
@@ -424,11 +436,15 @@
       followingEvent.remove();
 
       if (eventData) {
+        if (!address) {
+          eventData.remove();
+          return;
+        }
         const data = JSON.parse(eventData.textContent);
         data.name = title;
         data.startDate = followingTime.dateTime;
-        data.location = { '@type': 'Place', name: location };
-        delete data.description;
+        data.location = { '@type': 'Place', name: location, address };
+        data.description = description;
         if (followingLink) data.url = followingLink.href;
         else delete data.url;
         eventData.textContent = JSON.stringify(data);
